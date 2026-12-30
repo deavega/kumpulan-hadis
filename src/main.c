@@ -11,7 +11,7 @@
 PSP_MODULE_INFO("KumpulanHadis", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_MAIN_THREAD_STACK_SIZE_KB(64);
-PSP_HEAP_SIZE_KB(2048);                                     /* sengaja kecil: sisa RAM dibiarkan untuk sistem dan plugin */
+PSP_HEAP_SIZE_KB(3072);                                     /* sengaja kecil: sisa RAM dibiarkan untuk sistem dan plugin */
 
 static unsigned __attribute__((aligned(64))) list[1 << 16];
 static u32 __attribute__((aligned(64))) clut[16];

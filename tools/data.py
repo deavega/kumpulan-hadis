@@ -1,10 +1,29 @@
 """Membaca, merapikan, dan memeriksa teks hadis. Keluaran: daftar kitab -> bab -> hadis."""
-import json, re, collections, os
+import json, re, collections, os, csv, difflib
 from bab import BAB, KITAB
 SRC = os.environ.get('HADIS', '../../hd')                     # hadith-api (fawazahmed0): bab, derajat, nomor internasional
 UTAMA = os.environ.get('UTAMA', '../../ref/gadingnst_hadith-api/books'); DRM = os.environ.get('DARIMI', '../../ref/hadith-json/db/by_book/the_9_books/darimi.json')
 GF = dict(bukhari='bukhari', muslim='muslim', abudawud='abu-daud', tirmidhi='tirmidzi', nasai='nasai', ibnmajah='ibnu-majah', malik='malik', ahmad='ahmad', darimi='darimi')
-TERPOTONG = {('bukhari', 2529), ('bukhari', 3826), ('bukhari', 4066), ('muslim', 3372), ('muslim', 4973), ('muslim', 4974), ('ahmad', 18152)}   # terputus di sumber
+SQL = os.environ.get('LENGKAP', '../../ref/hadits-database'); CSV_ = os.environ.get('CADANGAN', '../../ref/hadits-dataset'); ARB = os.environ.get('ARAB', '../../ref/Hadith-Data-Sets/All Hadith Books')
+BERKAS = dict(bukhari=('shahih-bukhari', 'shahih_bukhari', 'Sahih Bukhari'), muslim=('shahih-muslim', 'shahih_muslim', 'Sahih Muslim'), abudawud=('sunan-abu-daud', 'sunan_abu_dawud', 'Sunan Abu Dawud'), tirmidhi=('sunan-tirmidzi', 'sunan_tirmidzi', 'Sunan al Tirmidhi'),
+  nasai=('sunan-nasai', 'sunan_nasai', 'Sunan al-Nasai'), ibnmajah=('sunan-ibnu-majah', 'sunan_ibnu_majah', 'Sunan Ibn Maja'), malik=('muwatho_malik', 'muwatha_malik', 'Maliks Muwatta'), ahmad=('musnad-ahmad', 'musnad_ahmad', 'Musnad Ahmad ibn Hanbal'), darimi=('musnad_darimi', 'sunan_darimi', 'Sunan al Darami'))
+BATAS = 15500                                                # sumber utama memotong teks di 16384 byte
+def lengkap(e):
+    """semua nomor dari hadits-database; teks yang terpotong diganti versi utuh dari dua sumber lain bila awalannya sama"""
+    q, c, a = BERKAS[e]; S = r"'((?:[^'\\]|\\.|'')*)'"; E = {'n': '\n', 'r': '', 't': ' ', '0': ''}
+    un = lambda t: re.sub(r'\\(.)', lambda m: E.get(m[1], m[1]), t.replace("''", "'"), flags=re.S); ha = lambda t: re.sub('[^\u0621-\u064a]', '', t); hi = lambda t: re.sub('[^a-z]', '', t.lower().replace('hadits', 'hadis'))
+    R = {int(x[0]): [un(x[2]), un(x[3])] for x in re.findall(r"^\((\d+), " + S + ", " + S + ", " + S + r"\)[,;]", open(f'{SQL}/{q}.sql', encoding='utf8').read(), re.M | re.S)}
+    assert sorted(R) == list(range(1, len(R) + 1)), e; pa = [n for n in R if len(R[n][0].encode()) >= BATAS]; pi = [n for n in R if len(R[n][1].encode()) >= 16370]; ganti = 0
+    if pa or pi:
+        csv.field_size_limit(10**9); A = list(csv.reader(open(f'{ARB}/{a}.csv', encoding='utf-8-sig'))); C = {}
+        for x in csv.reader(open(f'{CSV_}/{c}.csv', encoding='utf-8-sig'), delimiter=';'):
+            m = re.search(r'#(\d+)', x[0]) if x else None
+            if m and len(x) >= 3: C[int(m[1])] = x
+        for n in pa:
+            t = A[n][-1]; assert ha(t).startswith(ha(R[n][0])[:-20]), (e, n); ganti += len(ha(t)) > len(ha(R[n][0])); R[n][0] = t
+        for n in pi:
+            t = re.sub(r'^[^:\n]{0,60}\d+:\s*', '', C[n][2]); t = re.sub('"+', '"', t); u, v = (re.findall('[a-z]{3,}', x.lower().replace('hadits', 'hadis')) for x in (t, R[n][1])); k = len(v); m = sum(x.size for x in difflib.SequenceMatcher(None, u, v, autojunk=False).get_matching_blocks()) / k; assert m > .9, (e, n, m); ganti += 1; R[n][1] = t
+    return [dict(number=n, arab=R[n][0], id=R[n][1]) for n in sorted(R)], ganti
 def arab(t):
     t = re.sub('[\u200e\u200f\u200b\ufffd\ufffc\\\\$_v\u06e5]', '', t).replace('\t', ' ').replace(',', '،').replace('?', '؟').replace('–', '-')
     t = re.sub(r'(?<!\S)ـ+(?!\S)', '-', t); t = t.replace('{', ' ﴿').replace('}', '﴾ ')
@@ -18,10 +37,11 @@ def arab(t):
     t = re.sub(r'([«﴿(\[]) ', r'\1', t); t = re.sub(r' (?=[»﴾)\].،؛؟:!])', '', t); t = re.sub(r'([.،])(?=[\u0621-\u064a])', r'\1 ', t); t = re.sub(r'\.(?:\s*\.)+', '.', t)
     return t
 def indo(t):
-    t = re.sub('[\u0600-\u06ff]+', '', t).replace('`', "'").replace('\u200f', ''); t = re.sub(r'\s+', ' ', t).strip(); 
+    t = re.sub('[\u0600-\u06ff]+', '', t).replace('`', "'").replace('\u200f', '').replace('\u200e', '').replace('´', ' '); t = re.sub(r'\s+', ' ', t).strip(); 
     if not t: return ''
     t = re.sub(r'"\s+(?=\S[^"]*")', '" ', t); t = re.sub(r' (?=[,.;:?!)])', '', t); t = re.sub(r'^"\s+', '"', t); t = re.sub(r'([:;,]) ?" (?=\S)', r'\1 "', t)
     t = t[0].upper() + t[1:]
+    t = re.sub(r'([.!?])"\s*\.$', r'\1"', t); t = re.sub(r'""+', '"', t)
     if t[-1].isalnum() or t[-1] in ")]'": t += '.'
     return t
 GN = [('Isnaad', 'Sanad'), ('Sahih', 'Shahih'), ('Very Daif', 'Sangat Dhaif'), ('Daif', 'Dhaif'), ('Shadh', 'Syadz'), ('Mawdu', 'Maudhu’'), ('Muquf', 'Mauquf'), ('Agreed Upon', 'Muttafaq ’Alaih'), ('And', 'dan'), ('Malool', 'Ma’lul'), ('Maqtu', 'Maqthu’'), ('Batil', 'Bathil'), ('Lighairihi', 'li Ghairihi'), ('،', ',')]
@@ -57,30 +77,6 @@ def monoton(H):
 DI = re.compile('[^\u0621-\u064a ]')
 def polos(t): return re.sub('[أإآٱ]', 'ا', DI.sub('', t)).replace('ى', 'ي').replace('ة', 'ه')
 def sidik(t): w = polos(t).split(); return {' '.join(w[i:i+3]) for i in range(len(w) - 2)}
-class Pisah:
-    """sumber menempelkan kata di batas sanad dan matan ('qaalaqaala'); sisipkan spasi saja, huruf tidak disentuh"""
-    def __init__(s, bersih, teks):
-        s.v = {w for t in bersih for w in polos(t).split()}; s.f = collections.Counter(w for t in teks for w in t.split()); s.c = {}; s.n = collections.Counter()
-    def kata(s, w):
-        if w in s.c: return s.c[w]
-        p = polos(w); o = w
-        if len(p) >= 5 and p not in s.v:
-            best = 0
-            for i in range(2, len(w)):
-                if not '\u0621' <= w[i] <= '\u064a': continue
-                a, b = w[:i], w[i:]; pa, pb = polos(a), polos(b)
-                if pb in ('ها', 'هم', 'هما', 'هن', 'كم', 'كما', 'نا', 'ني', 'وا', 'ون', 'ين', 'ات', 'ته', 'تم', 'يه'): continue
-                if len(pa) < 2 or (len(pb) < 2 and b != 'و'): continue
-                fa, fb = s.f[a], s.f[b] if b != 'و' else 10**6
-                if pa in s.v and (pb in s.v or b == 'و') and min(fa, fb) > max(best, 4): best = min(fa, fb); o = a + ' ' + b
-        s.c[w] = o; return o
-    def __call__(s, t):
-        o = []
-        for w in t.split():
-            x = s.kata(w)
-            if x != w: s.n[x] += 1
-            o.append(x)
-        return ' '.join(o)
 def taut(J, A):
     """pasangkan tiap hadis dengan rekaman sumber kedua lewat kemiripan tiga kata Arab berurutan"""
     ix = collections.defaultdict(list); S = []
@@ -120,12 +116,12 @@ def naik(B, w=None):
         o.append(cur)
     f = next(x for x in o if x is not None); return [f if x is None else x for x in o]
 def load():
-    raw = {e: json.load(open(f'{UTAMA}/{GF[e]}.json')) for e, *_ in KITAB}; tua = {}
+    raw, tua, pot = {}, {}, 0
+    for e, *_ in KITAB: raw[e], x = lengkap(e); pot += x
     for e in raw:
         if e in ('ahmad', 'darimi'): continue
         A = {h['hadithnumber']: h['text'] for h in json.load(open(f'{SRC}/ara-{e}.json'))['hadiths']}; H = json.load(open(f'{SRC}/ind-{e}.json'))['hadiths']; tua[e] = (H, [A.get(h['hadithnumber'], '') for h in H], monoton(H))
-    D = json.load(open(DRM))['hadiths']; bersih = [t for x in tua.values() for t in x[1]] + [h['arabic'] for h in D]
-    P = Pisah(bersih, [h['arab'] for J in raw.values() for h in J]); R = []; stat = collections.Counter()
+    D = json.load(open(DRM))['hadiths']; R = []; stat = collections.Counter()
     for e, *_ in KITAB:
         J = raw[e]; assert [h['number'] for h in J] == sorted({h['number'] for h in J})
         if e == 'ahmad': T = [None] * len(J); B = [h['number'] // 1000 for h in J]
@@ -138,18 +134,16 @@ def load():
                 if t is not None and w and abs(t - w[len(w) // 2]) > 120: T[i] = None; stat['tautan_dibuang'] += 1
         L = []
         for h, t, b in zip(J, T, B):
-            a = arab(P(h['arab'])); i = indo(h['id']); assert a and i; fl = 3; g = []; alt = (0, 0)
-            if (e, h['number']) in TERPOTONG: fl |= 8
-            if len(h['arab'].encode()) >= 16000: fl |= 4; stat['arab_potong'] += 1
+            a = arab(h['arab']); i = indo(h['id']); assert a and i; fl = 3; g = []; alt = (0, 0)
             if t is not None and e != 'darimi': o = tua[e][0][t]; ka, kb = set(re.findall('[a-z]{4,}', o['text'].lower())), set(re.findall('[a-z]{4,}', h['id'].lower()))
             if t is not None and e != 'darimi' and (not ka or len(ka & kb) / max(1, min(len(ka), len(kb))) >= .6): g = [y for y in map(derajat, o.get('grades') or []) if y]; alt = nomor(e, o.get('arabicnumber'), 0); stat['taut'] += 1; stat['derajat'] += bool(g)
             L.append(dict(k=e, n=h['number'], bab=b, num=h['number'], sub=0, alt=alt, ar=a, id=i, fl=fl, g=g)); stat['total'] += 1; stat['indo'] += 1
         stat[f'taut_{e}'] = sum(t is not None for t in T); R.append(L)
-    stat['spasi'] = sum(P.n.values()); load.P = P; return R, dict(stat)
+    stat['dipulihkan'] = pot; return R, dict(stat)
 if __name__ == '__main__':
     R, s = load(); print(s)
     for L in R:
         c = collections.Counter(h['bab'] for h in L); print(L[0]['k'], len(L), 'bab', len(c), 'hilang', set(BAB[L[0]['k']]) - set(c), sorted(c.items())[:70])
-    print(len(load.P.n), load.P.n.most_common(40)); import random; random.seed(1); r = [x for x, n in load.P.n.items() if n == 1]; print(len(r), random.sample(r, 60))
+    import random
     r = random.sample([h for h in R[1]], 5)
     for h in r: print(h['num'], h['alt'], h['bab'], BAB['muslim'][h['bab']], h['id'][-120:])

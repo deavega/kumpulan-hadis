@@ -9,7 +9,7 @@ BAB = {
 'ibnmajah': L("""Sunnah (Muqaddimah)|Bersuci|Shalat|Adzan|Masjid dan Shalat Berjamaah|Menegakkan Shalat|Jenazah|Puasa|Zakat|Nikah|Talak|Kafarat|Perniagaan|Hukum|Hibah|Sedekah|Gadai|Syuf'ah|Barang Temuan|Memerdekakan Budak|Hudud|Diyat|Wasiat|Waris|Jihad|Manasik Haji|Kurban|Sembelihan|Berburu|Makanan|Minuman|Pengobatan|Pakaian|Adab|Doa|Tafsir Mimpi|Fitnah|Zuhud""", 0),
 'malik': L("""Waktu-Waktu Shalat|Bersuci|Shalat|Sujud Sahwi|Shalat Jumat|Shalat di Bulan Ramadhan|Tahajud|Shalat Berjamaah|Mengqashar Shalat|Dua Hari Raya|Shalat Khauf|Shalat Gerhana|Shalat Istisqa|Kiblat|Al-Qur'an|Jenazah|Zakat|Puasa|I'tikaf|Haji|Jihad|Nazar dan Sumpah|Hewan Kurban|Penyembelihan|Berburu|Aqiqah|Waris|Nikah|Talak|Penyusuan|Jual Beli|Qiradh (Bagi Hasil Modal)|Musaqah (Bagi Hasil Kebun)|Sewa Tanah|Syuf'ah|Peradilan|Wasiat|Memerdekakan Budak dan Wala'|Mukatab|Mudabbar|Hudud|Minuman|Diyat|Qasamah|Madinah|Takdir|Akhlak yang Baik|Pakaian|Sifat Nabi|Penyakit 'Ain|Rambut|Mimpi|Salam|Perkara Umum|Baiat|Ucapan|Neraka Jahanam|Sedekah|Ilmu|Doa Orang yang Dizalimi|Nama-Nama Nabi"""),
 'darimi': L("""Muqaddimah|Bersuci|Shalat|Zakat|Puasa|Manasik Haji|Kurban|Berburu|Makanan|Minuman|Mimpi|Nikah|Talak|Hudud|Nazar dan Sumpah|Diyat|Jihad|Ekspedisi Perang (Siyar)|Jual Beli|Meminta Izin|Pelembut Hati|Waris|Wasiat|Keutamaan Al-Qur'an""", 0),
-'ahmad': {i: f'Nomor {i * 1000 if i else 1} sampai {i * 1000 + 999}' for i in range(27)},          # sumber tidak memuat bab
+'ahmad': {i: f'Nomor {i * 1000 if i else 1} sampai {min(26363, i * 1000 + 999)}' for i in range(27)},          # sumber tidak memuat bab
 }
 KITAB = [ # id, nama, Arab, penyusun, wafat, warna pastel (gelap), warna (terang)
 ('bukhari','Shahih Bukhari','البخاري','Imam al-Bukhari','256 H',0x9AD1BE,0x2C7A66),

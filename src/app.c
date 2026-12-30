@@ -305,15 +305,15 @@ static void d_tanda(void) {
     if (!S.nbm) { kosong(IC_MARK, "Belum ada penanda", "Tekan kotak saat membaca untuk menandai hadis"); HINTS({IC_BO, "Kembali"}); } else HINTS({IC_BX, "Buka"}, {IC_BS, "Hapus"}, {-1, "Loncat"}, {IC_BO, "Kembali"});
 }
 static const char *INFO[] = {
-    "\1Isi", "38.102 hadis dari sembilan kitab, semuanya dengan teks Arab dan terjemahan Indonesia. Tersimpan di perangkat dan tidak memerlukan internet.",
-    "\1Kelengkapan", "Sumber data belum memuat seluruh nomor. Shahih Muslim, misalnya, berisi 4.930 dari 5.362 nomor. Musnad Ahmad hanya sebagian: 4.305 dari sekitar 26.000.",
-    "\1Sumber", "Arab dan terjemahan: hadith-api (Sutan Gading F. Nasution). Naskahnya sepadan dengan Ensiklopedi Hadits 9 Imam, Lidwa Pusaka. Derajat, bab, dan nomor internasional: hadith-api (fawazahmed0) dan hadith-json (Ahmed Baset). Huruf Scheherazade New dan Inter, lisensi OFL.",
-    "\1Teks", "Isi terjemahan tidak diubah; hanya spasi dan tanda baca yang dirapikan. Hadis yang terpotong di sumber diberi catatan.",
+    "\1Isi", "62.169 hadis dari sembilan kitab, semua nomornya lengkap, dengan teks Arab dan terjemahan Indonesia. Tersimpan di perangkat dan tidak memerlukan internet.",
+    "\1Sumber", "Arab dan terjemahan: hadits-database (Irsyadul Ibad, dari carihadis.com). Teks yang terpotong dilengkapi dari hadits-dataset (edi-mj, dari hadits.tazkia.ac.id) dan Hadith-Data-Sets (abdelrahmaan). Naskah terjemahannya sepadan dengan Ensiklopedi Hadits 9 Imam, Lidwa Pusaka.",
+    "\1Bab dan derajat", "Derajat, bab, dan nomor internasional: hadith-api (fawazahmed0) dan hadith-json (Ahmed Baset). Musnad Ahmad dikelompokkan menurut nomor. Huruf Scheherazade New dan Inter, lisensi OFL.",
+    "\1Teks", "Isi terjemahan tidak diubah; hanya spasi dan tanda baca yang dirapikan.",
     "\1Derajat hadis", "Penilaian tiap ulama ditampilkan apa adanya dan bisa berbeda-beda. Label di samping nomor memuat satu penilaian; daftar lengkapnya ada di bawah hadis. Penilaian tidak tersedia untuk Bukhari, Muslim, Ahmad, dan Darimi.",
     "\1Nomor hadis", "Nomor utama mengikuti penomoran sumber Indonesia. Nomor internasional ditautkan otomatis lewat kecocokan teks Arab, jadi mungkin ada yang meleset.",
     "\1Catatan", "Aplikasi ini alat baca, belum ditashih lembaga mana pun. Untuk dalil dan hukum, rujuk kitab aslinya dan bertanyalah kepada ahlinya.", 0};
 static int info(int draw) { int y = 34 - (int)ly; for (int i = 0; INFO[i]; i++) { const char *s = INFO[i]; if (*s == 1) { y += 8; if (draw) tx(FUI, MX, y + 13, s + 1, T->gold); y += 20; continue; } while (*s) { int n = 0, sp = 0, w = 0; while (s[n]) { w += lg(F13, s[n])->p; if (w > SW - 2 * MX) break; if (s[n] == ' ') sp = n; n++; } if (s[n]) n = sp; if (draw && y > 10 && y < SH) txn(F13, MX, y + 13, s, n, T->ink, 0, 0, 0); y += 18; s += n; while (*s == ' ') s++; } } return y + (int)ly - (SH - 30); }
-static void d_tentang(void) { latar(); px_clip(0, LT, SW, LV); info(1); px_clip(0, 0, 0, 0); kepala("Tentang & sumber", "Kumpulan Hadis 1.2"); HINTS({IC_UD, "Gulir"}, {IC_BO, "Kembali"}); }
+static void d_tentang(void) { latar(); px_clip(0, LT, SW, LV); info(1); px_clip(0, 0, 0, 0); kepala("Tentang & sumber", "Kumpulan Hadis 1.3"); HINTS({IC_UD, "Gulir"}, {IC_BO, "Kembali"}); }
 static void d_sheet(void) {
     static const char *M[] = {"Arab & terjemahan", "Terjemahan saja", "Arab saja"}, *Z[] = {"Kecil", "Sedang", "Besar"}, *J[] = {"Tema", "Tampilan", "Huruf Arab", "Huruf terjemahan", "Tentang & sumber"}; const char *V[] = {T->nama, M[S.mode], Z[S.az], Z[S.lz], ""};
     px_rect(0, 0, SW, SH, ALPHA(HEX(0), 120)); int w = 332, h = 196, X = (SW - w) / 2, Y = (SH - h) / 2 - 4; rrect(X, Y, w, h, 12, T->card); tx(FUI, X + 18, Y + 22, "Pengaturan", T->gold);
@@ -374,9 +374,9 @@ int app_update(u32 held, int ay) {
 void app_flush(void) { if (dirty) { plat_save(&S, sizeof S); dirty = 0; } }
 static void bawaan(u32 v) { memset(&S, 0, sizeof S); memcpy(S.id, "RWTS", 4); S.ver = v; S.last = -1; S.az = 1; S.lz = 1; }
 const char *app_init(void) {
-    u32 h[4]; if (!plat_read(0, h, 16) || memcmp(h, "RWT3", 4) || h[2] != N_HADIS || h[1] > 24) return "hadis.dat tidak cocok dengan versi aplikasi ini."; nsect = h[1]; if (!plat_read(16, sect, nsect * 16)) return "hadis.dat rusak.";
-    if (plat_load(&S, sizeof S) != sizeof S || memcmp(S.id, "RWTS", 4) || (S.ver != h[3] && S.ver != 1100907878u) ||   /* 1.1: urutan hadis sama, simpanan tetap berlaku */
-        S.mode > 2 || S.az > 2 || S.lz > 2 || S.tema > 3 || S.nbm < 0 || S.nbm > MAXBM || S.last < -1 || S.last >= N_HADIS) bawaan(h[3]);
+    u32 h[4]; if (!plat_read(0, h, 16) || memcmp(h, "RWT4", 4) || h[2] != N_HADIS || h[1] > 24) return "hadis.dat tidak cocok dengan versi aplikasi ini."; nsect = h[1]; if (!plat_read(16, sect, nsect * 16)) return "hadis.dat rusak.";
+    if (plat_load(&S, sizeof S) != sizeof S || memcmp(S.id, "RWTS", 4) || (S.ver != h[3] && S.ver != 1100907878u && S.ver != 2553613359u) || S.mode > 2 || S.az > 2 || S.lz > 2 || S.tema > 3 || S.nbm < 0 || S.nbm > MAXBM || S.last < -1 || S.last >= N_HADIS) bawaan(h[3]);
+    if (S.ver != h[3]) { u16 *m = sload("LAMA", 0); int n = slen("LAMA") / 2; if (!m) return "hadis.dat tidak terbaca utuh."; if (S.last >= 0) S.last = S.last < n ? m[S.last] : -1; for (int i = 0; i < N_KITAB; i++) if (S.pos[i]) S.pos[i] = S.pos[i] > 0 && S.pos[i] <= n ? m[S.pos[i] - 1] + 1 : 0; for (int i = 0; i < S.nbm; i++) S.bm[i] = S.bm[i] >= 0 && S.bm[i] < n ? m[S.bm[i]] : 0; free(m); dirty = 1; }   /* 1.1 dan 1.2: nomor urut lama ke baru */
     S.ver = h[3];
     for (int i = 0; i < S.nbm; i++) if (S.bm[i] < 0 || S.bm[i] >= N_HADIS) S.bm[i] = 0; for (int i = 0; i < N_KITAB; i++) if (S.pos[i] < 0 || S.pos[i] > N_HADIS) S.pos[i] = 0;
     memset(&zs, 0, sizeof zs); if (inflateInit2(&zs, -15) != Z_OK) return "Memori tidak cukup.";

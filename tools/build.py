@@ -132,8 +132,12 @@ for f in range(len(FONTS)):
         if k not in meta: b += bytes(8); continue
         l, t, adv = meta[k]; p = pos.get(k, (0, 0, 0)); hh, w = im[k].shape if k in im else (0, 0); b += struct.pack('<HBBBbbB', p[1], p[2], w, hh, l, t, adv)
 sec['LGL_'] = b; sec['LTX_'] = tex(pages[0]); ia, ih = icons.build([k[2] for k in KITAB]); sec['ICON'] = tex(ia); sec['PATT'] = tex(((icons.pattern().astype(int) * 15 + 127) // 255).astype(np.uint8)); na_, nr = icons.nama([k[2] for k in KITAB]); sec['NAMA'] = tex(na_); ih.append('static const short NAMA_R[N_KITAB][3] = {' + ', '.join('{%d, %d, %d}' % r for r in nr) + '};')
+# ---------- pemindah penanda dari versi 1.1 dan 1.2 (38.102 hadis) ----------
+import json
+pos = {(h['k'], h['num']): i for i, h in enumerate(ALL)}; lama = [pos[e, h['number']] for e, *_ in KITAB for h in json.load(open(f'{data.UTAMA}/{data.GF[e]}.json'))]; assert len(lama) == 38102 and len(ALL) < 65536
+sec['LAMA'] = struct.pack(f'<{len(lama)}H', *lama)
 # ---------- tulis ----------
-names = list(sec); off = -(-(16 + 16 * len(names)) // 64) * 64; hdr = struct.pack('<4sIII', b'RWT3', len(names), len(ALL), zlib.crc32(repr([(h['k'], h['num']) for h in ALL]).encode())); body = bytearray(bytes(off - 16 - 16 * len(names)))
+names = list(sec); off = -(-(16 + 16 * len(names)) // 64) * 64; hdr = struct.pack('<4sIII', b'RWT4', len(names), len(ALL), zlib.crc32(repr([(h['k'], h['num']) for h in ALL]).encode())); body = bytearray(bytes(off - 16 - 16 * len(names)))
 for n in names:
     pad = -off % 64; body += bytes(pad); off += pad; hdr += struct.pack('<4sIII', n.encode(), off, len(sec[n]), 0); body += sec[n]; off += len(sec[n])
 open('../hadis.dat', 'wb').write(hdr + body); print({n: f'{len(sec[n])/1024:.0f}K' for n in names}, 'TOTAL %.1f MB' % (off / 1e6))
