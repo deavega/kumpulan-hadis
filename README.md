@@ -2,6 +2,8 @@
 
 Pembaca hadis luring untuk **PSP** (semua model, termasuk PSP Go), dengan teks Arab, terjemahan Indonesia, pencarian, dan penanda. Saudara dari [Tilawah](https://github.com/deavega/tilawah).
 
+<p align="center"><img src="docs/mock.jpg" width="720" alt="Kumpulan Hadis di PSP Go"></p>
+
 ![Tampilan](docs/tampilan.png)
 
 ## Isi
